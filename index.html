@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>43평 가구 배치 플래너 | 실측 2D 평면도 시뮬레이터</title>
+  <meta name="description" content="43평 평면도 실측 비율(mm)에 맞춰 퀸침대, 슈퍼싱글, ㄱ·ㄴ자 일체형 책상, 냉장고, 김치냉장고, 식탁, TV다이 등을 스마트폰 터치와 PC 마우스로 자유롭게 배치해 보는 웹앱입니다." />
+  <meta name="theme-color" content="#F4F3EF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F5C52'/%3E%3Crect x='6' y='6' width='20' height='20' rx='2' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M16 6v12M6 18h10' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar" role="banner">
+      <div class="topbar-left">
+        <button id="btn-toggle-sidebar" class="icon-btn desktop-only" title="가구 패널 열기/닫기" aria-label="가구 패널 열기/닫기">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <h1 class="brand-title">43평 가구 배치</h1>
+          <span class="brand-scale desktop-only" id="header-scale-badge">14,500mm 실측</span>
+        </div>
+
+        <div class="plan-switcher">
+          <select id="plan-select" aria-label="배치안 선택"></select>
+          <button id="btn-plan-menu" class="icon-btn subtle" title="배치안 관리" aria-label="배치안 관리">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-center desktop-only">
+        <div class="segmented">
+          <button id="btn-mode-select" class="seg-btn active" title="가구 이동/배치 모드 (V)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 9-7 1.5L9 21 5 3z"/></svg>
+            <span>배치</span>
+          </button>
+          <button id="btn-mode-ruler" class="seg-btn" title="줄자 거리 측정 모드 (M)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+            <span>줄자</span>
+          </button>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <button id="btn-snap-toggle" class="tool-chip active" title="50mm 스냅 켜기/끄기">
+          <span>스냅 50mm</span>
+        </button>
+        <button id="btn-labels-toggle" class="tool-chip active" title="치수 라벨 표시">
+          <span>치수</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-undo" class="icon-btn" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="btn-redo" class="icon-btn" title="다시 실행 (Ctrl+Y)" aria-label="다시 실행" disabled>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+        </button>
+
+        <button id="btn-share" class="action-btn desktop-only" title="현재 배치안을 URL 링크로 복사">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span>링크 공유</span>
+        </button>
+        <button id="btn-export-png" class="action-btn primary desktop-only" title="도면과 배치를 PNG 이미지로 저장">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>이미지 저장</span>
+        </button>
+
+        <button id="btn-settings" class="icon-btn" title="보기 및 축척 설정" aria-label="보기 및 축척 설정">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar / Mobile Bottom Sheet: Furniture Catalog -->
+      <aside id="catalog-panel" class="catalog-panel" aria-label="가구 추가 목록">
+        <div class="sheet-handle mobile-only" id="catalog-sheet-handle"><span></span></div>
+        <div class="panel-header">
+          <h2>가구 추가</h2>
+          <div class="panel-tabs" role="tablist">
+            <button class="panel-tab active" data-tab="presets" role="tab" aria-selected="true">기본/프리셋</button>
+            <button class="panel-tab" data-tab="custom" role="tab" aria-selected="false">직접 입력</button>
+            <button class="panel-tab" data-tab="placed" role="tab" aria-selected="false">배치됨 <span id="placed-count-badge" class="count-badge">0</span></button>
+          </div>
+          <button id="btn-close-catalog" class="icon-btn mobile-only" aria-label="닫기">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Tab 1: Presets -->
+        <div id="tab-presets" class="panel-body active">
+          <div class="catalog-section">
+            <div class="section-title-row">
+              <h3>요청 기본 가구</h3>
+              <span class="section-hint">탭하여 도면에 추가</span>
+            </div>
+            <div id="preset-grid-primary" class="preset-grid"></div>
+          </div>
+
+          <div class="catalog-section">
+            <div class="section-title-row">
+              <h3>추가 가구</h3>
+            </div>
+            <div id="preset-grid-extra" class="preset-grid"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Custom Furniture Form -->
+        <div id="tab-custom" class="panel-body">
+          <form id="custom-furniture-form" class="custom-form">
+            <div class="form-field">
+              <label for="custom-name">가구 이름</label>
+              <input id="custom-name" type="text" placeholder="예: 원목 서랍장, 아일랜드 식탁" required maxlength="24" />
+            </div>
+
+            <div class="form-field">
+              <label>형태</label>
+              <div class="shape-toggle">
+                <button type="button" class="shape-opt active" data-shape="rect">사각형</button>
+                <button type="button" class="shape-opt" data-shape="l-shape">ㄱ·ㄴ자 일체형</button>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="custom-w">가로 (mm)</label>
+                <input id="custom-w" type="number" min="150" max="6000" step="10" value="1200" required />
+              </div>
+              <div class="form-field">
+                <label for="custom-h">세로/깊이 (mm)</label>
+                <input id="custom-h" type="number" min="150" max="6000" step="10" value="600" required />
+              </div>
+            </div>
+
+            <div id="custom-l-fields" class="form-row-2 hidden">
+              <div class="form-field">
+                <label for="custom-arm-h">책상 깊이 (mm)</label>
+                <input id="custom-arm-h" type="number" min="200" max="2000" step="10" value="600" />
+              </div>
+              <div class="form-field">
+                <label for="custom-arm-w">측면 책장 깊이 (mm)</label>
+                <input id="custom-arm-w" type="number" min="200" max="2000" step="10" value="320" />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label>색상</label>
+              <div id="custom-color-swatches" class="color-swatches"></div>
+            </div>
+
+            <button type="submit" class="submit-btn">도면에 가구 추가</button>
+          </form>
+        </div>
+
+        <!-- Tab 3: Placed Items List -->
+        <div id="tab-placed" class="panel-body">
+          <div class="placed-actions-row">
+            <button id="btn-load-starter" class="mini-outline-btn" type="button">기본 가구 세트 채우기</button>
+            <button id="btn-clear-all" class="mini-outline-btn danger" type="button">모두 비우기</button>
+          </div>
+          <ul id="placed-list" class="placed-list"></ul>
+        </div>
+      </aside>
+
+      <!-- Interactive Canvas Viewport -->
+      <main id="viewport" class="viewport" aria-label="평면도 배치 영역">
+        <svg id="stage-svg" class="stage-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="sel-shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1C1B18" flood-opacity="0.22" />
+            </filter>
+          </defs>
+          <g id="world-layer">
+            <g id="floorplan-layer">
+              <image id="floorplan-img" href="assets/floorplan.jpg" x="0" y="0" width="923" height="676" preserveAspectRatio="none" />
+            </g>
+            <g id="furniture-layer"></g>
+            <g id="ruler-layer"></g>
+            <g id="overlay-layer"></g>
+          </g>
+        </svg>
+
+        <!-- Ruler Mode Helper Banner -->
+        <div id="ruler-banner" class="floating-banner hidden" role="status">
+          <span class="banner-text">두 지점을 드래그하거나 차례로 탭해 거리를 측정하세요</span>
+          <button id="btn-clear-rulers" class="banner-btn">지우기</button>
+          <button id="btn-exit-ruler" class="banner-btn primary">완료</button>
+        </div>
+
+        <!-- Scale / Hint Pill (Top Left of Canvas) -->
+        <div class="canvas-status-pill" id="canvas-status-pill">
+          <span id="zoom-percent-label">100%</span>
+          <span class="dot">·</span>
+          <span id="scale-info-text">벽 중심선 14,500mm 기준</span>
+        </div>
+
+        <!-- Zoom Controls (Desktop & Tablet bottom-right) -->
+        <div class="zoom-controls" aria-label="화면 확대/축소">
+          <button id="btn-zoom-in" class="zoom-btn" title="확대 (+)" aria-label="확대">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button id="btn-zoom-fit" class="zoom-btn" title="도면 전체 맞추기 (0)" aria-label="화면 맞춤">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+          </button>
+          <button id="btn-zoom-out" class="zoom-btn" title="축소 (-)" aria-label="축소">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+
+        <!-- Mobile Bottom Idle Dock (when no furniture selected) -->
+        <div id="mobile-idle-dock" class="mobile-dock mobile-only">
+          <button id="btn-mobile-add" class="dock-primary-btn">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>가구 추가</span>
+          </button>
+          <button id="btn-mobile-ruler" class="dock-btn" aria-label="줄자 측정">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/></svg>
+            <span>줄자</span>
+          </button>
+          <button id="btn-mobile-fit" class="dock-btn" aria-label="화면 맞춤">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+            <span>맞춤</span>
+          </button>
+          <button id="btn-mobile-share" class="dock-btn" aria-label="공유 및 저장">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>공유</span>
+          </button>
+        </div>
+
+        <!-- Mobile Selected Furniture Floating Dock -->
+        <div id="mobile-selection-dock" class="mobile-selection-dock mobile-only hidden">
+          <div class="sel-dock-head">
+            <div class="sel-dock-info">
+              <strong id="mob-sel-name">퀸 침대</strong>
+              <span id="mob-sel-dims">1600 × 2100 mm · 0°</span>
+            </div>
+            <button id="btn-mob-deselect" class="icon-btn subtle" aria-label="선택 해제">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="sel-dock-actions">
+            <button id="btn-mob-rot-ccw" class="sel-action-btn" title="-90도 회전">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>-90°</span>
+            </button>
+            <button id="btn-mob-rot-cw" class="sel-action-btn" title="+90도 회전">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span>+90°</span>
+            </button>
+            <button id="btn-mob-flip" class="sel-action-btn" title="좌우 반전 (ㄱ↔ㄴ)">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/></svg>
+              <span>반전</span>
+            </button>
+            <button id="btn-mob-nudge" class="sel-action-btn" title="미세 이동 패드">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+              <span>미세</span>
+            </button>
+            <button id="btn-mob-edit" class="sel-action-btn" title="치수/색상 편집">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>편집</span>
+            </button>
+            <button id="btn-mob-dup" class="sel-action-btn" title="복제">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>복제</span>
+            </button>
+            <button id="btn-mob-del" class="sel-action-btn danger" title="삭제">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+              <span>삭제</span>
+            </button>
+          </div>
+
+          <!-- Compact Nudge D-Pad Popover -->
+          <div id="mob-nudge-pad" class="nudge-pad hidden">
+            <div class="nudge-step-row">
+              <button type="button" class="step-pill active" data-step="20">20mm</button>
+              <button type="button" class="step-pill" data-step="50">50mm</button>
+              <button type="button" class="step-pill" data-step="100">100mm</button>
+            </div>
+            <div class="nudge-arrows">
+              <button type="button" class="nudge-btn" data-dx="-1" data-dy="0" aria-label="왼쪽 이동">◀</button>
+              <button type="button" class="nudge-btn" data-dx="0" data-dy="-1" aria-label="위로 이동">▲</button>
+              <button type="button" class="nudge-btn" data-dx="0" data-dy="1" aria-label="아래로 이동">▼</button>
+              <button type="button" class="nudge-btn" data-dx="1" data-dy="0" aria-label="오른쪽 이동">▶</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Inspector Panel (Desktop Side / Mobile Edit Modal Sheet) -->
+      <aside id="inspector-panel" class="inspector-panel hidden" aria-label="선택된 가구 편집">
+        <div class="sheet-handle mobile-only"><span></span></div>
+        <div class="panel-header">
+          <h2>가구 상세 설정</h2>
+          <button id="btn-close-inspector" class="icon-btn" aria-label="닫기">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="panel-body active">
+          <div class="form-field">
+            <label for="insp-name">이름</label>
+            <input id="insp-name" type="text" maxlength="28" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="insp-w">가로 (mm)</label>
+              <input id="insp-w" type="number" min="150" max="6000" step="10" />
+            </div>
+            <div class="form-field">
+              <label for="insp-h">세로/깊이 (mm)</label>
+              <input id="insp-h" type="number" min="150" max="6000" step="10" />
+            </div>
+          </div>
+
+          <div id="insp-l-fields" class="form-row-2 hidden">
+            <div class="form-field">
+              <label for="insp-arm-h">책상/긴면 깊이</label>
+              <input id="insp-arm-h" type="number" min="200" max="2000" step="10" />
+            </div>
+            <div class="form-field">
+              <label for="insp-arm-w">책장/측면 깊이</label>
+              <input id="insp-arm-w" type="number" min="200" max="2000" step="10" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <div class="label-between">
+              <label for="insp-rot-range">회전 각도</label>
+              <span id="insp-rot-value" class="mono-val">0°</span>
+            </div>
+            <input id="insp-rot-range" type="range" min="0" max="359" step="1" value="0" />
+            <div class="quick-rot-row">
+              <button type="button" class="mini-btn" id="btn-insp-rot-ccw">-90°</button>
+              <button type="button" class="mini-btn" id="btn-insp-rot-15">+15°</button>
+              <button type="button" class="mini-btn" id="btn-insp-rot-cw">+90°</button>
+              <button type="button" class="mini-btn" id="btn-insp-flip" title="좌우 반전">⇄ 반전</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label>색상</label>
+            <div id="insp-color-swatches" class="color-swatches"></div>
+          </div>
+
+          <div class="insp-toggle-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="insp-locked" />
+              <span>위치 고정 (실수로 움직이지 않게 잠금)</span>
+            </label>
+          </div>
+
+          <div class="insp-footer-actions">
+            <button type="button" id="btn-insp-dup" class="secondary-btn">복제</button>
+            <button type="button" id="btn-insp-del" class="danger-btn">삭제</button>
+          </div>
+
+          <div class="shortcut-hint desktop-only">
+            방향키 10mm 이동 · Shift+방향키 100mm · R 회전 · F 반전 · Del 삭제
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Sheet Backdrop -->
+    <div id="backdrop" class="backdrop hidden"></div>
+
+    <!-- Plan Menu Popover Modal -->
+    <div id="modal-plan" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-plan-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-plan-title">배치안 관리</h3>
+          <button class="icon-btn modal-close" aria-label="닫기">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="menu-list">
+            <button id="btn-plan-new-starter" class="menu-item">
+              <strong>+ 새 배치안 (기본 가구 포함)</strong>
+              <span>요청하신 기본 가구가 배치된 새 안 만들기</span>
+            </button>
+            <button id="btn-plan-new-empty" class="menu-item">
+              <strong>+ 새 배치안 (빈 도면)</strong>
+              <span>가구 없는 깨끗한 도면에서 시작</span>
+            </button>
+            <button id="btn-plan-duplicate" class="menu-item">
+              <strong>현재 배치안 복제</strong>
+              <span>지금 배치 그대로 복사해 B안 비교하기</span>
+            </button>
+            <button id="btn-plan-rename" class="menu-item">
+              <strong>배치안 이름 변경</strong>
+              <span>예: 안방 침대 세로안, 아이방 책상안</span>
+            </button>
+            <button id="btn-plan-delete" class="menu-item danger">
+              <strong>현재 배치안 삭제</strong>
+              <span>최소 1개 배치안은 유지됩니다</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings & Share Modal -->
+    <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="modal-settings-title">설정 · 공유 · 백업</h3>
+          <button class="icon-btn modal-close" aria-label="닫기">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-group">
+            <h4>공유 및 저장</h4>
+            <div class="btn-grid-2">
+              <button id="btn-modal-share-url" class="secondary-btn">공유 링크 복사</button>
+              <button id="btn-modal-export-png" class="primary-btn">PNG 이미지 저장</button>
+              <button id="btn-modal-export-json" class="secondary-btn">JSON 백업 저장</button>
+              <label class="secondary-btn file-btn">
+                JSON 불러오기
+                <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <p class="helper-note">공유 링크를 카카오톡 등으로 보내면 폰↔PC 또는 가족끼리 똑같은 배치안을 바로 이어서 볼 수 있습니다.</p>
+          </div>
+
+          <div class="setting-group">
+            <h4>화면 및 조작 옵션</h4>
+            <div class="form-field">
+              <div class="label-between">
+                <label for="opt-plan-opacity">도면 선명도</label>
+                <span id="opt-plan-opacity-val" class="mono-val">100%</span>
+              </div>
+              <input id="opt-plan-opacity" type="range" min="35" max="100" step="5" value="100" />
+            </div>
+            <div class="form-field">
+              <label for="opt-snap-size">자석 스냅 단위</label>
+              <select id="opt-snap-size">
+                <option value="0">끄기 (자유 이동)</option>
+                <option value="10">10 mm (1 cm)</option>
+                <option value="50" selected>50 mm (5 cm, 추천)</option>
+                <option value="100">100 mm (10 cm)</option>
+              </select>
+            </div>
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-show-labels" checked />
+              <span>가구 위에 이름 및 mm 치수 표시</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-flip-floorplan" />
+              <span>평면도 좌우 반전 (숫자 정방향 보기)</span>
+            </label>
+          </div>
+
+          <div class="setting-group">
+            <h4>축척 보정 (실측 mm 기준)</h4>
+            <div class="form-field">
+              <div class="label-between">
+                <label for="opt-scale-px">1,000mm당 픽셀 (기본 42.0 px)</label>
+                <button type="button" id="btn-reset-scale" class="text-link">기본값 복원</button>
+              </div>
+              <input id="opt-scale-px" type="number" min="20" max="100" step="0.2" value="42.0" />
+            </div>
+            <p class="helper-note">
+              첨부 도면의 가로 전체 <code>14,500 mm = 609 px</code> 기준으로 자동 보정되어 있습니다. 아파트 평면도 치수는 벽체 중심선 기준이므로 실제 방 내경은 약 100~200mm 여유를 두고 배치하시는 것이 안전합니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

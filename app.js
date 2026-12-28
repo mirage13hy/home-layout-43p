@@ -1536,6 +1536,46 @@ function bindEvents() {
 }
 
 // -------------------- Initialization --------------------
+const LEGACY_V1_KEY = 'home_layout_43p_v1';
+const LEGACY_V1_MIGRATED_KEY = 'home_layout_43p_v1_migrated';
+const V1_TO_V2_DX = -232;
+const V1_TO_V2_DY = -12;
+
+function migrateLegacyV1Plans() {
+  try {
+    if (localStorage.getItem(LEGACY_V1_MIGRATED_KEY)) return null;
+    const rawV1 = localStorage.getItem(LEGACY_V1_KEY);
+    if (!rawV1) return null;
+    const parsedV1 = JSON.parse(rawV1);
+    if (!Array.isArray(parsedV1.plans) || parsedV1.plans.length === 0) return null;
+
+    const idMap = new Map();
+    const migratedPlans = parsedV1.plans.map((p) => {
+      const newId = nextId('plan');
+      idMap.set(p.id, newId);
+      return {
+        id: newId,
+        name: String(p.name || '복구된 배치안'),
+        items: Array.isArray(p.items)
+          ? p.items.map((it) => ({
+            ...it,
+            id: nextId(),
+            x: clamp((Number(it.x) || 460) + V1_TO_V2_DX, 20, FLOORPLAN.width - 20),
+            y: clamp((Number(it.y) || 340) + V1_TO_V2_DY, 20, FLOORPLAN.height - 20),
+          }))
+          : [],
+      };
+    });
+
+    localStorage.setItem(LEGACY_V1_MIGRATED_KEY, '1');
+    const activeId = idMap.get(parsedV1.activePlanId) || migratedPlans[0].id;
+    return { plans: migratedPlans, activePlanId: activeId };
+  } catch (err) {
+    console.warn('Legacy v1 migration failed:', err);
+    return null;
+  }
+}
+
 function loadInitialState() {
   // 1. Load saved local state
   try {
@@ -1552,6 +1592,27 @@ function loadInitialState() {
     }
   } catch (err) {
     console.warn('localStorage load failed:', err);
+  }
+
+  // 1b. Automatically recover & translate legacy v1 plans (e.g., "1안") to the cropped interior coordinates
+  const recovered = migrateLegacyV1Plans();
+  if (recovered) {
+    const existingNames = new Set(state.plans.map((p) => p.name));
+    const isFreshDefaultOnly = state.plans.length <= 1
+      && (state.plans.length === 0 || state.plans[0].name === '기본 배치 A안');
+
+    if (isFreshDefaultOnly) {
+      state.plans = recovered.plans;
+      state.activePlanId = recovered.activePlanId;
+    } else {
+      for (const rp of recovered.plans) {
+        if (existingNames.has(rp.name)) rp.name = `${rp.name} (복구)`;
+        state.plans.push(rp);
+      }
+      state.activePlanId = recovered.activePlanId;
+    }
+    const activeName = state.plans.find((p) => p.id === state.activePlanId)?.name || '이전 배치안';
+    setTimeout(() => showToast(`이전 배치안 '${activeName}'을 자동 복구했습니다`), 400);
   }
 
   // Fallback starter plan if first visit

@@ -24,7 +24,7 @@
         </button>
         <div class="brand">
           <h1 class="brand-title">43평 가구 배치</h1>
-          <span class="brand-scale desktop-only" id="header-scale-badge">14,500mm 실측</span>
+          <span class="brand-scale desktop-only" id="header-scale-badge">11,700mm 실측</span>
         </div>
 
         <div class="plan-switcher">
@@ -52,8 +52,8 @@
         <button id="btn-snap-toggle" class="tool-chip active" title="50mm 스냅 켜기/끄기">
           <span>스냅 50mm</span>
         </button>
-        <button id="btn-labels-toggle" class="tool-chip active" title="치수 라벨 표시">
-          <span>치수</span>
+        <button id="btn-labels-toggle" class="tool-chip active" title="가구 이름 표시">
+          <span>이름</span>
         </button>
       </div>
 
@@ -182,8 +182,9 @@
           </defs>
           <g id="world-layer">
             <g id="floorplan-layer">
-              <image id="floorplan-img" href="assets/floorplan.jpg" x="0" y="0" width="923" height="676" preserveAspectRatio="none" />
+              <image id="floorplan-img" href="assets/floorplan.jpg" x="0" y="0" width="624" height="652" preserveAspectRatio="none" />
             </g>
+            <g id="compass-layer"></g>
             <g id="furniture-layer"></g>
             <g id="ruler-layer"></g>
             <g id="overlay-layer"></g>
@@ -201,7 +202,7 @@
         <div class="canvas-status-pill" id="canvas-status-pill">
           <span id="zoom-percent-label">100%</span>
           <span class="dot">·</span>
-          <span id="scale-info-text">벽 중심선 14,500mm 기준</span>
+          <span id="scale-info-text">실내 가로 11,700mm 실측</span>
         </div>
 
         <!-- Zoom Controls (Desktop & Tablet bottom-right) -->
@@ -451,7 +452,7 @@
             </div>
             <label class="checkbox-label">
               <input type="checkbox" id="opt-show-labels" checked />
-              <span>가구 위에 이름 및 mm 치수 표시</span>
+              <span>가구 위에 이름 표시</span>
             </label>
             <label class="checkbox-label">
               <input type="checkbox" id="opt-flip-floorplan" />
@@ -469,7 +470,7 @@
               <input id="opt-scale-px" type="number" min="20" max="100" step="0.2" value="42.0" />
             </div>
             <p class="helper-note">
-              첨부 도면의 가로 전체 <code>14,500 mm = 609 px</code> 기준으로 자동 보정되어 있습니다. 아파트 평면도 치수는 벽체 중심선 기준이므로 실제 방 내경은 약 100~200mm 여유를 두고 배치하시는 것이 안전합니다.
+              실내 가로 <code>11,700 mm (3,000+4,500+4,200)</code> 기준으로 자동 보정되어 있으며, 201동(142.7㎡) 베란다 북서향 기준 <strong>정북(N)</strong> 방향이 표기되어 있습니다. 벽체 중심선 기준이므로 실제 내경은 약 100~200mm 여유를 두고 배치하세요.
             </p>
           </div>
         </div>

@@ -358,32 +358,16 @@ export function renderFurnitureLayer(layer, items, opts) {
 
       const title = el('text', {
         x: 0,
-        y: minDim > 20 ? -fontSize * 0.22 : fontSize * 0.32,
+        y: (fontSize * 0.34).toFixed(2),
         'text-anchor': 'middle',
         'font-size': fontSize.toFixed(2),
         'font-weight': '700',
         fill: '#1C1B18',
-        stroke: 'rgba(255,255,255,0.88)',
-        'stroke-width': (fontSize * 0.28).toFixed(2),
+        stroke: 'rgba(255,255,255,0.9)',
+        'stroke-width': (fontSize * 0.3).toFixed(2),
         'paint-order': 'stroke',
       }, textGroup);
       title.textContent = item.name;
-
-      if (minDim > 18) {
-        const dim = el('text', {
-          x: 0,
-          y: fontSize * 0.88,
-          'text-anchor': 'middle',
-          'font-size': (fontSize * 0.78).toFixed(2),
-          'font-weight': '600',
-          'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
-          fill: '#3A3731',
-          stroke: 'rgba(255,255,255,0.88)',
-          'stroke-width': (fontSize * 0.24).toFixed(2),
-          'paint-order': 'stroke',
-        }, textGroup);
-        dim.textContent = `${item.w}×${item.h}`;
-      }
     }
 
     // Lock badge
@@ -582,3 +566,109 @@ export function buildPresetThumbnailSvg(preset) {
 
   return svg;
 }
+
+/**
+ * Renders an architectural True North compass rose on the floor plan.
+ * Building 201 (142.7m2) balcony faces NW (311 deg azimuth), so True North is +49 deg clockwise from UP.
+ */
+export function renderCompassLayer(layer, opts) {
+  const { northAngleDeg = 49, flipFloorplan = false, floorplanWidth = 624 } = opts;
+  layer.innerHTML = '';
+
+  const angle = flipFloorplan ? -northAngleDeg : northAngleDeg;
+  const cx = flipFloorplan ? floorplanWidth - 456 : 456;
+  const cy = 582;
+  const r = 19;
+
+  const root = el('g', { 'pointer-events': 'none' }, layer);
+
+  // Subtle rounded pill container inside the bottom-right pocket
+  const boxX = flipFloorplan ? cx - 94 : cx - 25;
+  el('rect', {
+    x: boxX,
+    y: cy - 25,
+    width: 119,
+    height: 50,
+    rx: 10,
+    fill: '#FAF9F6',
+    stroke: '#DCD7CE',
+    'stroke-width': 1,
+  }, root);
+
+  // Compass circle
+  el('circle', {
+    cx,
+    cy,
+    r,
+    fill: '#FFFFFF',
+    stroke: '#CFC9BD',
+    'stroke-width': 1.1,
+  }, root);
+
+  // Rotated cardinal ticks & needle
+  const dial = el('g', {
+    transform: `translate(${cx}, ${cy}) rotate(${angle})`,
+  }, root);
+
+  // Subtle E/W hairline ticks
+  el('line', { x1: -r + 3, y1: 0, x2: -r + 7, y2: 0, stroke: '#B8B2A6', 'stroke-width': 1 }, dial);
+  el('line', { x1: r - 7, y1: 0, x2: r - 3, y2: 0, stroke: '#B8B2A6', 'stroke-width': 1 }, dial);
+  // Subtle S tick
+  el('line', { x1: 0, y1: r - 6, x2: 0, y2: r - 2.5, stroke: '#B8B2A6', 'stroke-width': 1 }, dial);
+
+  // South tail (muted charcoal)
+  el('polygon', {
+    points: `0,${r - 5} -3.6,0 3.6,0`,
+    fill: '#9C968B',
+  }, dial);
+
+  // North arrowhead (architectural vermilion red)
+  el('polygon', {
+    points: `0,${-r + 3} -4.2,0.5 4.2,0.5`,
+    fill: '#C53F32',
+  }, dial);
+
+  // Center pivot dot
+  el('circle', { cx: 0, cy: 0, r: 2, fill: '#FFFFFF', stroke: '#1C1B18', 'stroke-width': 0.9 }, dial);
+
+  // Upright 'N' badge at the tip of the North direction
+  const rad = ((angle - 90) * Math.PI) / 180;
+  const nx = cx + Math.cos(rad) * (r + 5.5);
+  const ny = cy + Math.sin(rad) * (r + 5.5);
+  el('circle', { cx: nx.toFixed(1), cy: ny.toFixed(1), r: 5.5, fill: '#C53F32' }, root);
+  const nText = el('text', {
+    x: nx.toFixed(1),
+    y: (ny + 2.5).toFixed(1),
+    'text-anchor': 'middle',
+    'font-size': '7.2',
+    'font-weight': '800',
+    fill: '#FFFFFF',
+    'font-family': 'sans-serif',
+  }, root);
+  nText.textContent = 'N';
+
+  // Side caption: 정북 (N) + 베란다 북서향
+  const textX = flipFloorplan ? cx - 28 : cx + 26;
+  const anchor = flipFloorplan ? 'end' : 'start';
+
+  const l1 = el('text', {
+    x: textX,
+    y: cy - 3,
+    'text-anchor': anchor,
+    'font-size': '10.5',
+    'font-weight': '800',
+    fill: '#C53F32',
+  }, root);
+  l1.textContent = '정북 (N)';
+
+  const l2 = el('text', {
+    x: textX,
+    y: cy + 10,
+    'text-anchor': anchor,
+    'font-size': '8.2',
+    'font-weight': '600',
+    fill: '#66625A',
+  }, root);
+  l2.textContent = '베란다 북서향';
+}
+

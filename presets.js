@@ -1,9 +1,11 @@
 export const FLOORPLAN = {
   src: 'assets/floorplan.jpg',
-  width: 923,
-  height: 676,
-  // Calibrated from top 14,500mm dimension bar: x=157..766 => 609px / 14.5m = 42.0 px/m
+  width: 624,
+  height: 652,
+  // Calibrated from blueprint dimension bars: 11,700mm (3,000+4,500+4,200) = 491.4px => 42.0 px/m
   defaultPxPerMeter: 42.0,
+  // 201동 142.7㎡: balcony faces NW (311° azimuth), so True North is +49° clockwise from floorplan UP
+  northAngleDeg: 49,
 };
 
 export const COLOR_PALETTE = [
@@ -46,7 +48,7 @@ export const PRIMARY_PRESETS = [
   },
   {
     id: 'l-desk-g',
-    name: 'ㄱ자 책상-책장',
+    name: '책상',
     w: 1500,
     h: 1200,
     armH: 600,
@@ -55,19 +57,6 @@ export const PRIMARY_PRESETS = [
     kind: 'l-desk',
     color: '#3F8369',
     rotation: 0,
-    flipX: false,
-  },
-  {
-    id: 'l-desk-n',
-    name: 'ㄴ자 책상-책장',
-    w: 1500,
-    h: 1200,
-    armH: 600,
-    armW: 320,
-    shape: 'l-shape',
-    kind: 'l-desk',
-    color: '#3F8369',
-    rotation: 180,
     flipX: false,
   },
   {
@@ -247,27 +236,27 @@ export function createItemFromPreset(preset, x, y) {
 }
 
 /**
- * Starter layout containing all user-requested items pre-placed sensibly across the 43-pyeong plan.
+ * Starter layout placed accurately inside the cropped interior-only 624x652 floor plan.
  */
 export function createStarterItems() {
   const byId = Object.fromEntries(PRIMARY_PRESETS.map((p) => [p.id, p]));
   return [
     // 안방 (우상단) - 퀸 침대
-    { ...createItemFromPreset(byId['queen-bed'], 710, 224), rotation: 90 },
-    // 좌상단 아이방 - 슈퍼싱글 침대
-    { ...createItemFromPreset(byId['ss-bed'], 314, 200), rotation: 0 },
-    // 우하단 방 - ㄱ자 책상-책장 일체형
-    { ...createItemFromPreset(byId['l-desk-g'], 702, 418), rotation: 0 },
+    { ...createItemFromPreset(byId['queen-bed'], 478, 212), rotation: 90 },
+    // 좌상단 방 - 슈퍼싱글 침대
+    { ...createItemFromPreset(byId['ss-bed'], 82, 188), rotation: 0 },
+    // 우하단 방 - 일체형 책상
+    { ...createItemFromPreset(byId['l-desk-g'], 470, 406), rotation: 0 },
     // 좌하단 방 - 초중등 자녀 책상
-    { ...createItemFromPreset(byId['kids-desk'], 330, 452), rotation: 0 },
+    { ...createItemFromPreset(byId['kids-desk'], 98, 440), rotation: 0 },
     // 거실 - TV 다이 (우측 벽면)
-    { ...createItemFromPreset(byId['tv-stand'], 572, 245), rotation: 270 },
+    { ...createItemFromPreset(byId['tv-stand'], 340, 233), rotation: 270 },
     // 다이닝 - 6인 식탁
-    { ...createItemFromPreset(byId['dining-6'], 530, 412), rotation: 0 },
+    { ...createItemFromPreset(byId['dining-6'], 298, 400), rotation: 0 },
     // 주방 - 냉장고 2대
-    { ...createItemFromPreset(byId['fridge-fit'], 425, 520), name: '냉장고 1', rotation: 0 },
-    { ...createItemFromPreset(byId['fridge-fit'], 465, 520), name: '냉장고 2', rotation: 0 },
+    { ...createItemFromPreset(byId['fridge-fit'], 193, 508), name: '냉장고 1', rotation: 0 },
+    { ...createItemFromPreset(byId['fridge-fit'], 233, 508), name: '냉장고 2', rotation: 0 },
     // 주방 옆 발코니 - 가로형 김치냉장고 1대
-    { ...createItemFromPreset(byId['kimchi-fridge'], 640, 536), rotation: 0 },
+    { ...createItemFromPreset(byId['kimchi-fridge'], 408, 524), rotation: 0 },
   ];
 }

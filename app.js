@@ -10,10 +10,11 @@ import {
 import {
   renderFurnitureLayer,
   renderRulerLayer,
+  renderCompassLayer,
   buildPresetThumbnailSvg,
 } from './renderer.js';
 
-const STORAGE_KEY = 'home_layout_43p_v1';
+const STORAGE_KEY = 'home_layout_43p_v2';
 const MIN_SCALE = 0.32;
 const MAX_SCALE = 5.0;
 
@@ -48,6 +49,7 @@ const dom = {
   worldLayer: $('world-layer'),
   floorplanLayer: $('floorplan-layer'),
   floorplanImg: $('floorplan-img'),
+  compassLayer: $('compass-layer'),
   furnitureLayer: $('furniture-layer'),
   rulerLayer: $('ruler-layer'),
 
@@ -358,9 +360,14 @@ function applyFloorplanVisuals() {
   } else {
     dom.floorplanLayer.removeAttribute('transform');
   }
-  const scaleDesc = `${Math.round((609 / state.settings.pxPerMeter) * 1000).toLocaleString('ko-KR')}mm 실측`;
+  renderCompassLayer(dom.compassLayer, {
+    northAngleDeg: FLOORPLAN.northAngleDeg,
+    flipFloorplan: state.settings.flipFloorplan,
+    floorplanWidth: FLOORPLAN.width,
+  });
+  const scaleDesc = `${Math.round((491.4 / state.settings.pxPerMeter) * 1000).toLocaleString('ko-KR')}mm 실측`;
   dom.headerScaleBadge.textContent = scaleDesc;
-  dom.scaleInfoText.textContent = `벽 중심선 ${scaleDesc} (${state.settings.pxPerMeter.toFixed(1)}px/m)`;
+  dom.scaleInfoText.textContent = `실내 가로 ${scaleDesc} · 베란다 북서향`;
 }
 
 function renderCanvasLayers() {
@@ -898,11 +905,18 @@ async function exportPng() {
     tempSvg.setAttribute('height', String(FLOORPLAN.height * scaleOut));
     tempSvg.setAttribute('viewBox', `0 0 ${FLOORPLAN.width} ${FLOORPLAN.height}`);
 
+    const cLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     const fLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     const rLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    tempSvg.appendChild(cLayer);
     tempSvg.appendChild(fLayer);
     tempSvg.appendChild(rLayer);
 
+    renderCompassLayer(cLayer, {
+      northAngleDeg: FLOORPLAN.northAngleDeg,
+      flipFloorplan: state.settings.flipFloorplan,
+      floorplanWidth: FLOORPLAN.width,
+    });
     renderFurnitureLayer(fLayer, plan.items, {
       pxPerMeter: state.settings.pxPerMeter,
       selectedId: null,
@@ -943,7 +957,7 @@ async function exportPng() {
     ctx.fillStyle = '#66625A';
     ctx.font = '22px monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(`실측 기준 14,500mm · 가구 ${plan.items.length}개`, canvas.width - 32, FLOORPLAN.height * scaleOut + 54);
+    ctx.fillText(`실내 가로 11,700mm · 가구 ${plan.items.length}개`, canvas.width - 32, FLOORPLAN.height * scaleOut + 54);
 
     const a = document.createElement('a');
     const safeName = plan.name.replace(/[^\w가-힣-]+/g, '_');

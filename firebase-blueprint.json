@@ -24,6 +24,10 @@
           "type": "boolean",
           "description": "When true, anyone with the app URL can view this shared floor plan layout"
         },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Optional flag marking this plan as the default initial layout shown when anyone opens the app"
+        },
         "pxPerMeter": {
           "type": "number",
           "description": "Floor plan scale calibration in pixels per meter (20..100)"

@@ -127,6 +127,12 @@ const dom = {
   btnMobNudge: $('btn-mob-nudge'),
   btnMobileRuler: $('btn-mobile-ruler'),
 
+  modalSave: $('modal-save'),
+  saveCurrentLabel: $('save-current-label'),
+  saveAsNextHint: $('save-as-next-hint'),
+  inputSaveAsName: $('input-save-as-name'),
+  formSaveAs: $('form-save-as'),
+  btnQuickSave: $('btn-quick-save'),
   modalPlan: $('modal-plan'),
   modalSettings: $('modal-settings'),
 
@@ -213,6 +219,7 @@ function saveToStorage() {
         items: p.items,
         ownerId: p.ownerId || null,
         isPublic: p.isPublic !== false,
+        isDefault: Boolean(p.isDefault),
         fromCloud: Boolean(p.fromCloud),
       })),
       activePlanId: state.activePlanId,
@@ -377,9 +384,9 @@ function handleCloudPlansChange({ plans: cloudPlans, ownedCount, publicReady, ow
     && !state.cloud.hasLocalEdits;
 
   if (hasOnlyFreshDefault) {
-    // New visitor or second device: immediately show the shared cloud plans!
+    // New visitor or second device: immediately show the shared cloud plans, opening the default plan first!
     state.plans = cloudPlans.map((p) => ({ ...p, items: cloneItems(p.items) }));
-    state.activePlanId = state.plans[0].id;
+    state.activePlanId = pickInitialPlanId(state.plans);
     const active = getActivePlan();
     if (active) {
       state.settings.pxPerMeter = active.pxPerMeter || state.settings.pxPerMeter;
@@ -404,7 +411,7 @@ function handleCloudPlansChange({ plans: cloudPlans, ownedCount, publicReady, ow
 
   state.plans = nextPlans;
   if (!state.plans.some((p) => p.id === state.activePlanId)) {
-    state.activePlanId = state.plans[0].id;
+    state.activePlanId = pickInitialPlanId(state.plans);
   }
   const active = getActivePlan();
   if (active && active.fromCloud) {
@@ -417,6 +424,140 @@ function handleCloudPlansChange({ plans: cloudPlans, ownedCount, publicReady, ow
   resetHistoryForActivePlan();
   saveToStorage();
   renderAll();
+}
+
+function pickInitialPlanId(plans) {
+  if (!Array.isArray(plans) || plans.length === 0) return null;
+  const def = plans.find((p) => p.isDefault);
+  return def ? def.id : plans[0].id;
+}
+
+function getNextNumberedPlanName() {
+  let maxNum = 0;
+  for (const p of state.plans) {
+    const m = String(p.name || '').trim().match(/^(\d+)\s*안(?:\b|\s|$)/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `${maxNum + 1}안`;
+}
+
+function openSaveModal() {
+  const cur = getActivePlan();
+  const nextName = getNextNumberedPlanName();
+  if (cur) {
+    dom.saveCurrentLabel.textContent = `현재 '${cur.name}'에 저장`;
+  }
+  dom.saveAsNextHint.textContent = `자동 추천: ${nextName}`;
+  dom.inputSaveAsName.value = nextName;
+  openModal(dom.modalSave);
+}
+
+async function saveAsDefaultPlan() {
+  const cur = getActivePlan();
+  if (!cur) return;
+  const user = getCurrentUser();
+
+  // Reuse existing default plan if owned by user (or local), otherwise create a dedicated default plan
+  let defPlan = state.plans.find((p) => p.isDefault && (!p.ownerId || !user || p.ownerId === user.uid));
+  const itemsCopy = cloneItems(cur.items).map((it) => ({ ...it, id: nextId() }));
+
+  // Clear isDefault from all other plans
+  const clearedCloudPlans = [];
+  for (const p of state.plans) {
+    if (p !== defPlan && p.isDefault) {
+      p.isDefault = false;
+      if (user && p.ownerId === user.uid) clearedCloudPlans.push(p);
+    }
+  }
+
+  if (defPlan) {
+    if (defPlan !== cur) {
+      defPlan.items = itemsCopy;
+    }
+    defPlan.isDefault = true;
+    defPlan.isPublic = true;
+  } else {
+    defPlan = {
+      id: nextId('plan'),
+      name: '기본 배치안',
+      items: itemsCopy,
+      ownerId: user ? user.uid : null,
+      isPublic: true,
+      isDefault: true,
+    };
+    state.plans.unshift(defPlan);
+  }
+
+  state.activePlanId = defPlan.id;
+  state.selectedId = null;
+  resetHistoryForActivePlan();
+  saveToStorage();
+  closeAllSheets();
+  renderAll();
+
+  if (user) {
+    for (const oldDef of clearedCloudPlans) {
+      await savePlanToCloud(oldDef, state.settings);
+    }
+    await savePlanToCloud(defPlan, state.settings);
+    defPlan.fromCloud = true;
+    saveToStorage();
+    showToast('★ 기본배치안으로 클라우드 저장 완료! 이제 처음 접속 시 이 배치가 뜹니다');
+  } else {
+    state.cloud.hasLocalEdits = true;
+    updateCloudUI();
+    showToast('★ 기본배치안으로 저장됨 (모든 기기 반영은 상단 로그인을 눌러주세요)', 3200);
+  }
+}
+
+function saveCurrentPlanNow() {
+  const cur = getActivePlan();
+  if (!cur) return;
+  saveToStorage();
+  closeAllSheets();
+  const user = getCurrentUser();
+  if (user) {
+    scheduleCloudSave(cur, true);
+    showToast(`'${cur.name}'을 클라우드에 저장했습니다`);
+  } else {
+    state.cloud.hasLocalEdits = true;
+    updateCloudUI();
+    showToast(`'${cur.name}' 저장됨 (클라우드 동기화는 상단 로그인을 눌러주세요)`, 3000);
+  }
+}
+
+function saveAsNewPlan(rawName) {
+  const cur = getActivePlan();
+  if (!cur) return;
+  const nextName = String(rawName || '').trim().slice(0, 60) || getNextNumberedPlanName();
+  const user = getCurrentUser();
+  const newPlan = {
+    id: nextId('plan'),
+    name: nextName,
+    items: cloneItems(cur.items).map((it) => ({ ...it, id: nextId() })),
+    ownerId: user ? user.uid : null,
+    isPublic: true,
+    isDefault: false,
+  };
+  state.plans.push(newPlan);
+  state.activePlanId = newPlan.id;
+  state.selectedId = null;
+  resetHistoryForActivePlan();
+  saveToStorage();
+  closeAllSheets();
+  renderAll();
+
+  if (user) {
+    scheduleCloudSave(newPlan, true);
+    showToast(`'${newPlan.name}'으로 클라우드 저장했습니다`);
+  } else {
+    state.cloud.hasLocalEdits = true;
+    updateCloudUI();
+    showToast(`'${newPlan.name}'으로 저장됨 (클라우드 동기화는 상단 로그인을 눌러주세요)`, 3000);
+  }
 }
 
 function pushHistory() {
@@ -621,7 +762,7 @@ function renderPlanSelect() {
   for (const plan of state.plans) {
     const opt = document.createElement('option');
     opt.value = plan.id;
-    opt.textContent = plan.name;
+    opt.textContent = plan.isDefault ? `★ ${plan.name}` : plan.name;
     if (plan.id === state.activePlanId) opt.selected = true;
     dom.planSelect.appendChild(opt);
   }
@@ -1212,6 +1353,7 @@ function openModal(modalEl) {
 function closeAllSheets() {
   dom.catalogPanel.classList.remove('mobile-open');
   dom.inspectorPanel.classList.remove('mobile-open');
+  dom.modalSave.classList.add('hidden');
   dom.modalPlan.classList.add('hidden');
   dom.modalSettings.classList.add('hidden');
   dom.backdrop.classList.add('hidden');
@@ -1343,6 +1485,15 @@ function bindEvents() {
   dom.svg.addEventListener('pointercancel', onPointerUp);
   dom.svg.addEventListener('wheel', onWheel, { passive: false });
 
+  // Prevent mobile browsers (Chrome, Samsung Internet, Safari, KakaoTalk) from showing
+  // "이미지 저장 / 다운로드" context menu when holding a finger on furniture for fine positioning
+  const blockNativeCallout = (e) => e.preventDefault();
+  dom.svg.addEventListener('contextmenu', blockNativeCallout);
+  dom.svg.addEventListener('selectstart', blockNativeCallout);
+  dom.svg.addEventListener('dragstart', blockNativeCallout);
+  dom.svg.addEventListener('touchstart', blockNativeCallout, { passive: false });
+  dom.viewport.addEventListener('contextmenu', blockNativeCallout);
+
   // Sidebar collapse & tabs
   dom.btnToggleSidebar.addEventListener('click', () => {
     dom.catalogPanel.classList.toggle('collapsed');
@@ -1403,9 +1554,26 @@ function bindEvents() {
 
   dom.btnUndo.addEventListener('click', undo);
   dom.btnRedo.addEventListener('click', redo);
+  dom.btnQuickSave.addEventListener('click', openSaveModal);
   dom.btnShare.addEventListener('click', copyShareUrl);
   dom.btnExportPng.addEventListener('click', exportPng);
   dom.btnSettings.addEventListener('click', () => openModal(dom.modalSettings));
+
+  // Quick Save Modal Controls
+  $('btn-save-as-default').addEventListener('click', saveAsDefaultPlan);
+  $('btn-save-current').addEventListener('click', saveCurrentPlanNow);
+  dom.formSaveAs.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveAsNewPlan(dom.inputSaveAsName.value);
+  });
+  $('btn-save-modal-share').addEventListener('click', () => {
+    copyShareUrl();
+    closeAllSheets();
+  });
+  $('btn-save-modal-png').addEventListener('click', () => {
+    exportPng();
+    closeAllSheets();
+  });
 
   // Zoom controls
   $('btn-zoom-in').addEventListener('click', () => {
@@ -1420,9 +1588,9 @@ function bindEvents() {
 
   // Mobile Docks
   $('btn-mobile-add').addEventListener('click', openMobileCatalog);
+  $('btn-mobile-save').addEventListener('click', openSaveModal);
   dom.btnMobileRuler.addEventListener('click', () => setMode(state.mode === 'ruler' ? 'select' : 'ruler'));
   $('btn-mobile-fit').addEventListener('click', () => fitToViewport());
-  $('btn-mobile-share').addEventListener('click', () => openModal(dom.modalSettings));
 
   $('btn-mob-deselect').addEventListener('click', () => selectItem(null));
   $('btn-mob-rot-ccw').addEventListener('click', () => rotateSelected(-90));
@@ -1849,7 +2017,8 @@ function loadInitialState() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.plans) && parsed.plans.length > 0) {
         state.plans = parsed.plans;
-        state.activePlanId = parsed.activePlanId || parsed.plans[0].id;
+        const defaultPlan = parsed.plans.find((p) => p.isDefault);
+        state.activePlanId = defaultPlan ? defaultPlan.id : (parsed.activePlanId || parsed.plans[0].id);
       }
       if (parsed.settings) {
         Object.assign(state.settings, parsed.settings);

@@ -792,6 +792,8 @@ button {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
   cursor: grab;
 }
 
@@ -808,6 +810,25 @@ button {
   height: 100%;
   display: block;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+.stage-svg * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+/* Prevent mobile browsers from treating the floorplan <image> as a long-pressable downloadable image */
+#floorplan-layer,
+#floorplan-img {
+  pointer-events: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
 }
 
 .furniture-group {
@@ -1096,16 +1117,46 @@ button {
   .topbar {
     height: 48px;
     flex-basis: 48px;
-    padding: 0 8px 0 12px;
+    padding: 0 8px;
+    gap: 6px;
   }
 
-  .brand-title {
-    font-size: 14.5px;
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .topbar-right {
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .topbar .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .topbar .cloud-pill {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .plan-switcher {
+    max-width: 100%;
+    min-width: 0;
   }
 
   #plan-select {
-    max-width: 110px;
+    max-width: 122px;
     font-size: 12.5px;
+    text-overflow: ellipsis;
   }
 
   .zoom-controls {
@@ -1349,6 +1400,11 @@ button {
   .toast {
     top: 56px;
     bottom: auto;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    border-radius: 14px;
+    padding: 9px 14px;
   }
 }
 
@@ -1472,9 +1528,112 @@ button {
   text-decoration: underline;
 }
 
+/* Quick Save Modal */
+.save-option-card {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--bg-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: all 0.14s ease;
+}
+
+.save-option-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.save-option-card.featured {
+  border-color: rgba(31, 92, 82, 0.45);
+  background: var(--accent-soft);
+}
+
+.save-option-card.featured:hover {
+  background: #DCECE7;
+}
+
+.save-option-card strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.save-option-card.featured strong {
+  color: var(--accent);
+}
+
+.save-option-card span {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.save-as-box {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-as-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.save-as-head strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.save-as-head span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.save-as-row {
+  display: flex;
+  gap: 8px;
+}
+
+.save-as-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+}
+
+.save-as-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.save-as-row button {
+  flex: 0 0 auto;
+  padding: 0 16px;
+}
+
 /* Always highest priority */
 .hidden {
   display: none !important;
 }
+
 
 

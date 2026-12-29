@@ -86,6 +86,7 @@ function parsePlanDoc(docSnap) {
     items,
     ownerId: d.ownerId || null,
     isPublic: d.isPublic !== false,
+    isDefault: Boolean(d.isDefault),
     pxPerMeter: Number(d.pxPerMeter) || 42.0,
     flipFloorplan: Boolean(d.flipFloorplan),
     createdAt: d.createdAt || null,
@@ -257,6 +258,7 @@ export async function savePlanToCloud(plan, settings) {
   const pxPerMeter = Math.max(20, Math.min(100, Number(settings?.pxPerMeter) || 42.0));
   const flipFloorplan = Boolean(settings?.flipFloorplan);
   const isPublic = plan.isPublic !== false;
+  const isDefault = Boolean(plan.isDefault);
 
   const existingOwned = ownedDocs.get(plan.id) || knownCreatedIds.has(plan.id);
   const docRef = doc(db, 'plans', plan.id);
@@ -269,6 +271,7 @@ export async function savePlanToCloud(plan, settings) {
         name: cleanName,
         itemsJson,
         isPublic,
+        isDefault,
         pxPerMeter,
         flipFloorplan,
         updatedAt: serverTimestamp(),
@@ -279,6 +282,7 @@ export async function savePlanToCloud(plan, settings) {
         itemsJson,
         ownerId: currentUser.uid,
         isPublic,
+        isDefault,
         pxPerMeter,
         flipFloorplan,
         createdAt: serverTimestamp(),

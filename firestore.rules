@@ -7,11 +7,12 @@ rules_version = '2';
 // Collection: /plans/{planId}
 // Document ID: auto-generated or client-assigned plan ID
 // PII: None (no email, phone, display name, or personal data stored)
-// Fields (all 8 fields required; no extraneous fields permitted):
+// Fields (8 required fields + 1 optional field; no extraneous fields permitted):
 //   - name: string (required, 1..60 chars) - User-facing plan title
 //   - itemsJson: string (required, 2..65536 chars) - JSON-serialized furniture array
 //   - ownerId: string (required, immutable, 1..128 chars) - Firebase Auth UID of owner
 //   - isPublic: bool (required) - When true, readable by anyone with the shared app URL
+//   - isDefault: bool (optional) - When true, marks this plan as the default initial layout
 //   - pxPerMeter: number (required, int or float, 20..100) - Floor plan scale calibration
 //   - flipFloorplan: bool (required) - Whether floor plan image is horizontally mirrored
 //   - createdAt: timestamp (required, immutable) - Creation timestamp
@@ -91,12 +92,24 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
+      let allowedFields = [
+        'name',
+        'itemsJson',
+        'ownerId',
+        'isPublic',
+        'isDefault',
+        'pxPerMeter',
+        'flipFloorplan',
+        'createdAt',
+        'updatedAt'
+      ];
       return hasRequiredFields(data, requiredFields) &&
-             hasOnlyAllowedFields(data, requiredFields) &&
+             hasOnlyAllowedFields(data, allowedFields) &&
              isValidString(data.name, 1, 60) &&
              isValidString(data.itemsJson, 2, 65536) &&
              isValidString(data.ownerId, 1, 128) &&
              data.isPublic is bool &&
+             (!('isDefault' in data) || data.isDefault is bool) &&
              isValidNumberRange(data.pxPerMeter, 20, 100) &&
              data.flipFloorplan is bool &&
              data.createdAt is timestamp &&

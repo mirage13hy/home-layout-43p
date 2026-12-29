@@ -18,10 +18,11 @@ export const COLOR_PALETTE = [
   { id: 'slate', hex: '#5D666E', name: '차콜 그레이' },
 ];
 
+// Single concise catalog: one representative standard size per furniture category, clean short names (no parentheses)
 export const PRIMARY_PRESETS = [
   {
-    id: 'queen-bed',
-    name: '퀸 침대',
+    id: 'bed',
+    name: '침대',
     w: 1600,
     h: 2100,
     shape: 'rect',
@@ -29,17 +30,8 @@ export const PRIMARY_PRESETS = [
     color: '#4F749B',
   },
   {
-    id: 'ss-bed',
-    name: '슈퍼싱글 침대',
-    w: 1150,
-    h: 2100,
-    shape: 'rect',
-    kind: 'bed',
-    color: '#4F749B',
-  },
-  {
-    id: 'kids-desk',
-    name: '초중등 자녀 책상',
+    id: 'desk',
+    name: '책상',
     w: 1200,
     h: 600,
     shape: 'rect',
@@ -47,8 +39,9 @@ export const PRIMARY_PRESETS = [
     color: '#3F8369',
   },
   {
-    id: 'l-desk-g',
-    name: '책상',
+    id: 'l-desk',
+    name: 'ㄱ자 책상',
+    label: '책상',
     w: 1500,
     h: 1200,
     armH: 600,
@@ -60,94 +53,8 @@ export const PRIMARY_PRESETS = [
     flipX: false,
   },
   {
-    id: 'fridge-fit',
-    name: '냉장고 (키친핏)',
-    w: 915,
-    h: 700,
-    shape: 'rect',
-    kind: 'fridge',
-    color: '#2F7B90',
-  },
-  {
-    id: 'fridge-std',
-    name: '냉장고 (일반 4도어)',
-    w: 915,
-    h: 900,
-    shape: 'rect',
-    kind: 'fridge',
-    color: '#2F7B90',
-  },
-  {
-    id: 'kimchi-fridge',
-    name: '가로형 김치냉장고',
-    w: 950,
-    h: 680,
-    shape: 'rect',
-    kind: 'kimchi-fridge',
-    color: '#2F7B90',
-  },
-  {
-    id: 'dining-6',
-    name: '식탁 (6인)',
-    w: 1800,
-    h: 850,
-    shape: 'rect',
-    kind: 'dining',
-    color: '#C46E3B',
-  },
-  {
-    id: 'dining-4',
-    name: '식탁 (4인)',
-    w: 1400,
-    h: 800,
-    shape: 'rect',
-    kind: 'dining',
-    color: '#C46E3B',
-  },
-  {
-    id: 'tv-stand',
-    name: 'TV 다이',
-    w: 2000,
-    h: 420,
-    shape: 'rect',
-    kind: 'tv',
-    color: '#B5843A',
-  },
-];
-
-export const EXTRA_PRESETS = [
-  {
-    id: 'king-bed',
-    name: '킹 침대',
-    w: 1800,
-    h: 2100,
-    shape: 'rect',
-    kind: 'bed',
-    color: '#4F749B',
-  },
-  {
-    id: 'sofa-4',
-    name: '4인 소파',
-    w: 2800,
-    h: 1000,
-    shape: 'rect',
-    kind: 'sofa',
-    color: '#C46E3B',
-  },
-  {
-    id: 'sofa-couch',
-    name: '카우치 소파 (L)',
-    w: 3000,
-    h: 1700,
-    armH: 950,
-    armW: 1000,
-    shape: 'l-shape',
-    kind: 'l-sofa',
-    color: '#C46E3B',
-  },
-  {
     id: 'bookshelf',
-    name: '5단 책장',
+    name: '책장',
     w: 800,
     h: 300,
     shape: 'rect',
@@ -155,8 +62,53 @@ export const EXTRA_PRESETS = [
     color: '#3F8369',
   },
   {
+    id: 'dining',
+    name: '식탁',
+    w: 1800,
+    h: 850,
+    shape: 'rect',
+    kind: 'dining',
+    color: '#C46E3B',
+  },
+  {
+    id: 'sofa',
+    name: '소파',
+    w: 2800,
+    h: 1000,
+    shape: 'rect',
+    kind: 'sofa',
+    color: '#C46E3B',
+  },
+  {
+    id: 'tv',
+    name: 'TV다이',
+    w: 2000,
+    h: 420,
+    shape: 'rect',
+    kind: 'tv',
+    color: '#B5843A',
+  },
+  {
+    id: 'fridge',
+    name: '냉장고',
+    w: 915,
+    h: 700,
+    shape: 'rect',
+    kind: 'fridge',
+    color: '#2F7B90',
+  },
+  {
+    id: 'kimchi-fridge',
+    name: '김치냉장고',
+    w: 950,
+    h: 680,
+    shape: 'rect',
+    kind: 'kimchi-fridge',
+    color: '#2F7B90',
+  },
+  {
     id: 'wardrobe',
-    name: '옷장 / 장롱',
+    name: '옷장',
     w: 1200,
     h: 600,
     shape: 'rect',
@@ -173,42 +125,17 @@ export const EXTRA_PRESETS = [
     color: '#86628A',
   },
   {
-    id: 'vanity',
-    name: '화장대',
-    w: 1000,
-    h: 450,
-    shape: 'rect',
-    kind: 'desk',
-    color: '#86628A',
-  },
-  {
-    id: 'coffee-table',
-    name: '소파 테이블',
-    w: 1200,
-    h: 600,
-    shape: 'rect',
-    kind: 'table',
-    color: '#B5843A',
-  },
-  {
     id: 'washer',
-    name: '세탁기/건조기',
+    name: '세탁기',
     w: 600,
     h: 650,
     shape: 'rect',
     kind: 'washer',
     color: '#5D666E',
   },
-  {
-    id: 'ac-stand',
-    name: '스탠드 에어컨',
-    w: 400,
-    h: 400,
-    shape: 'rect',
-    kind: 'ac',
-    color: '#5D666E',
-  },
 ];
+
+export const EXTRA_PRESETS = [];
 
 let uidCounter = 1;
 export function nextId(prefix = 'f') {
@@ -219,7 +146,7 @@ export function nextId(prefix = 'f') {
 export function createItemFromPreset(preset, x, y) {
   return {
     id: nextId(),
-    name: preset.name,
+    name: preset.label || preset.name,
     w: preset.w,
     h: preset.h,
     armW: preset.armW || 320,
@@ -241,22 +168,22 @@ export function createItemFromPreset(preset, x, y) {
 export function createStarterItems() {
   const byId = Object.fromEntries(PRIMARY_PRESETS.map((p) => [p.id, p]));
   return [
-    // 안방 (우상단) - 퀸 침대
-    { ...createItemFromPreset(byId['queen-bed'], 478, 212), rotation: 90 },
-    // 좌상단 방 - 슈퍼싱글 침대
-    { ...createItemFromPreset(byId['ss-bed'], 82, 188), rotation: 0 },
+    // 안방 (우상단) - 침대
+    { ...createItemFromPreset(byId['bed'], 478, 212), rotation: 90 },
+    // 좌상단 방 - 침대 (싱글 크기)
+    { ...createItemFromPreset(byId['bed'], 82, 188), w: 1150, h: 2100, rotation: 0 },
     // 우하단 방 - 일체형 책상
-    { ...createItemFromPreset(byId['l-desk-g'], 470, 406), rotation: 0 },
-    // 좌하단 방 - 초중등 자녀 책상
-    { ...createItemFromPreset(byId['kids-desk'], 98, 440), rotation: 0 },
-    // 거실 - TV 다이 (우측 벽면)
-    { ...createItemFromPreset(byId['tv-stand'], 340, 233), rotation: 270 },
-    // 다이닝 - 6인 식탁
-    { ...createItemFromPreset(byId['dining-6'], 298, 400), rotation: 0 },
+    { ...createItemFromPreset(byId['l-desk'], 470, 406), rotation: 0 },
+    // 좌하단 방 - 책상
+    { ...createItemFromPreset(byId['desk'], 98, 440), rotation: 0 },
+    // 거실 - TV다이
+    { ...createItemFromPreset(byId['tv'], 340, 233), rotation: 270 },
+    // 다이닝 - 식탁
+    { ...createItemFromPreset(byId['dining'], 298, 400), rotation: 0 },
     // 주방 - 냉장고 2대
-    { ...createItemFromPreset(byId['fridge-fit'], 193, 508), name: '냉장고 1', rotation: 0 },
-    { ...createItemFromPreset(byId['fridge-fit'], 233, 508), name: '냉장고 2', rotation: 0 },
-    // 주방 옆 발코니 - 가로형 김치냉장고 1대
+    { ...createItemFromPreset(byId['fridge'], 193, 508), rotation: 0 },
+    { ...createItemFromPreset(byId['fridge'], 233, 508), rotation: 0 },
+    // 주방 옆 발코니 - 김치냉장고
     { ...createItemFromPreset(byId['kimchi-fridge'], 408, 524), rotation: 0 },
   ];
 }

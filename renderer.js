@@ -316,7 +316,7 @@ function drawArchitecturalDetail(g, item, wPx, hPx, armWPx, armHPx) {
  * Renders all furniture items onto the SVG furniture layer.
  */
 export function renderFurnitureLayer(layer, items, opts) {
-  const { pxPerMeter, selectedId, showLabels, viewScale } = opts;
+  const { pxPerMeter, selectedId, showLabels, viewScale, showRotateHandle = false } = opts;
   const pxPerMm = pxPerMeter / 1000;
   layer.innerHTML = '';
 
@@ -412,7 +412,7 @@ export function renderFurnitureLayer(layer, items, opts) {
         'pointer-events': 'none',
       }, selG);
 
-      if (!item.locked) {
+      if (!item.locked && showRotateHandle) {
         // Stem from top edge to rotation handle
         el('line', {
           x1: 0,

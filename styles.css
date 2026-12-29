@@ -623,6 +623,12 @@ button {
   background: var(--bg-hover);
 }
 
+.mini-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .checkbox-label {
   display: flex;
   align-items: center;
@@ -1312,12 +1318,12 @@ button {
 
   .sel-dock-actions {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
   }
 
   .sel-action-btn {
-    height: 46px;
+    height: 44px;
     border-radius: 10px;
     background: var(--bg-surface-soft);
     border: 1px solid var(--border);
@@ -1326,7 +1332,7 @@ button {
     align-items: center;
     justify-content: center;
     gap: 2px;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--ink);
   }

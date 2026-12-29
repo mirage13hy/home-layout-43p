@@ -31,6 +31,7 @@ const state = {
   plans: [],
   activePlanId: null,
   selectedId: null,
+  freeRotateMode: false,
   mode: 'select', // 'select' | 'ruler'
   rulers: [],
   draftRuler: null,
@@ -91,7 +92,6 @@ const dom = {
   btnSettings: $('btn-settings'),
 
   presetGridPrimary: $('preset-grid-primary'),
-  presetGridExtra: $('preset-grid-extra'),
   placedList: $('placed-list'),
   placedCountBadge: $('placed-count-badge'),
 
@@ -114,6 +114,7 @@ const dom = {
   inspRotValue: $('insp-rot-value'),
   inspColorSwatches: $('insp-color-swatches'),
   inspLocked: $('insp-locked'),
+  btnInspFreeRot: $('btn-insp-free-rot'),
 
   rulerBanner: $('ruler-banner'),
   btnClearRulers: $('btn-clear-rulers'),
@@ -125,6 +126,7 @@ const dom = {
   mobSelDims: $('mob-sel-dims'),
   mobNudgePad: $('mob-nudge-pad'),
   btnMobNudge: $('btn-mob-nudge'),
+  btnMobFreeRot: $('btn-mob-free-rot'),
   btnMobileRuler: $('btn-mobile-ruler'),
 
   modalSave: $('modal-save'),
@@ -750,6 +752,7 @@ function renderCanvasLayers() {
     selectedId: state.selectedId,
     showLabels: state.settings.showLabels,
     viewScale: state.view.scale,
+    showRotateHandle: state.freeRotateMode,
   });
   renderRulerLayer(dom.rulerLayer, state.rulers, state.draftRuler, {
     pxPerMeter: state.settings.pxPerMeter,
@@ -812,11 +815,14 @@ function renderInspectorAndMobileDock() {
   const item = getSelectedItem();
 
   if (!item) {
+    state.freeRotateMode = false;
     dom.inspectorPanel.classList.add('hidden');
     dom.inspectorPanel.classList.remove('mobile-open');
     dom.mobileSelDock.classList.add('hidden');
     dom.mobNudgePad.classList.add('hidden');
     dom.btnMobNudge.classList.remove('active');
+    dom.btnMobFreeRot.classList.remove('active');
+    dom.btnInspFreeRot.classList.remove('active');
     dom.mobileIdleDock.classList.remove('hidden');
     return;
   }
@@ -826,6 +832,8 @@ function renderInspectorAndMobileDock() {
   dom.mobileSelDock.classList.remove('hidden');
   dom.mobSelName.textContent = item.name + (item.locked ? ' 🔒' : '');
   dom.mobSelDims.textContent = `${item.w} × ${item.h} mm · ${Math.round(item.rotation)}°`;
+  dom.btnMobFreeRot.classList.toggle('active', state.freeRotateMode && !item.locked);
+  dom.btnInspFreeRot.classList.toggle('active', state.freeRotateMode && !item.locked);
 
   // Desktop right panel (auto open) / Mobile inspector stays closed until "편집" tapped
   if (!isMobile()) {
@@ -895,10 +903,28 @@ function escapeHtml(str) {
 
 // -------------------- Item Operations --------------------
 function selectItem(id) {
+  if (state.selectedId !== id) {
+    state.freeRotateMode = false;
+  }
   state.selectedId = id;
   renderCanvasLayers();
   renderPlacedList();
   renderInspectorAndMobileDock();
+}
+
+function toggleFreeRotate() {
+  const item = getSelectedItem();
+  if (!item) return;
+  if (item.locked) {
+    showToast('위치가 고정된 가구입니다. 잠금을 먼저 해제하세요');
+    return;
+  }
+  state.freeRotateMode = !state.freeRotateMode;
+  renderCanvasLayers();
+  renderInspectorAndMobileDock();
+  if (state.freeRotateMode) {
+    showToast('자유회전 ON · 상단 원형 핸들을 드래그해 회전하세요', 2200);
+  }
 }
 
 function addItemFromPreset(preset) {
@@ -1001,6 +1027,13 @@ function setMode(mode) {
 const pointers = new Map();
 let gesture = null;
 
+function clearGestureHoldTimer(g) {
+  if (g && g.holdTimer) {
+    clearTimeout(g.holdTimer);
+    g.holdTimer = null;
+  }
+}
+
 function onPointerDown(e) {
   if (e.button === 2) return; // Ignore right click
   dom.svg.setPointerCapture(e.pointerId);
@@ -1008,6 +1041,7 @@ function onPointerDown(e) {
 
   // 2-finger pinch zoom + pan
   if (pointers.size === 2) {
+    clearGestureHoldTimer(gesture);
     // Cancel any accidental single-finger drag if 2nd finger arrived immediately
     if (gesture && gesture.type === 'drag-item' && Date.now() - gesture.startTime < 220) {
       gesture.item.x = gesture.origX;
@@ -1058,19 +1092,21 @@ function onPointerDown(e) {
     return;
   }
 
-  // Rotation handle hit test
-  const rotTarget = e.target.closest('[data-rotate-id]');
-  if (rotTarget) {
-    const id = rotTarget.getAttribute('data-rotate-id');
-    const item = getActivePlan().items.find((it) => it.id === id);
-    if (item && !item.locked) {
-      gesture = {
-        type: 'rotate-item',
-        item,
-        origRot: item.rotation,
-        changed: false,
-      };
-      return;
+  // Rotation handle hit test (strictly gated on explicit freeRotateMode)
+  if (state.freeRotateMode) {
+    const rotTarget = e.target.closest('[data-rotate-id]');
+    if (rotTarget) {
+      const id = rotTarget.getAttribute('data-rotate-id');
+      const item = getActivePlan().items.find((it) => it.id === id);
+      if (item && !item.locked) {
+        gesture = {
+          type: 'rotate-item',
+          item,
+          origRot: item.rotation,
+          changed: false,
+        };
+        return;
+      }
     }
   }
 
@@ -1080,6 +1116,40 @@ function onPointerDown(e) {
     const id = itemTarget.getAttribute('data-id');
     const item = getActivePlan().items.find((it) => it.id === id);
     if (item) {
+      const isTouch = e.pointerType === 'touch';
+
+      // On mobile/touch: if item is NOT already selected, distinguish canvas panning vs selecting!
+      // Swiping immediately pans the floor plan; short tap selects it; holding 280ms grabs it to move.
+      if (isTouch && state.selectedId !== id) {
+        const pending = {
+          type: 'touch-item-pending',
+          item,
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          origViewX: state.view.x,
+          origViewY: state.view.y,
+          origX: item.x,
+          origY: item.y,
+          startTime: Date.now(),
+          moved: false,
+          holdTimer: null,
+        };
+        pending.holdTimer = setTimeout(() => {
+          if (gesture !== pending || pending.type !== 'touch-item-pending') return;
+          pending.holdTimer = null;
+          selectItem(item.id);
+          if (navigator.vibrate) navigator.vibrate(12);
+          if (!item.locked) {
+            pending.type = 'drag-item';
+            pending.origX = item.x;
+            pending.origY = item.y;
+          }
+        }, 280);
+        gesture = pending;
+        return;
+      }
+
+      // Desktop mouse OR already-selected touch item
       if (state.selectedId !== id) {
         selectItem(id);
       }
@@ -1131,6 +1201,22 @@ function onPointerMove(e) {
     state.view.y = sy - gesture.worldMid.y * nextScale;
     applyViewTransform();
     renderCanvasLayers();
+    return;
+  }
+
+  // Touch on unselected furniture: immediate drag pans the floor plan instead of moving furniture!
+  if (gesture.type === 'touch-item-pending') {
+    const dx = e.clientX - gesture.startClientX;
+    const dy = e.clientY - gesture.startClientY;
+    if (Math.hypot(dx, dy) >= 8) {
+      clearGestureHoldTimer(gesture);
+      gesture.type = 'pan';
+      gesture.moved = true;
+      dom.viewport.classList.add('panning');
+      state.view.x = gesture.origViewX + dx;
+      state.view.y = gesture.origViewY + dy;
+      applyViewTransform();
+    }
     return;
   }
 
@@ -1202,9 +1288,17 @@ function onPointerUp(e) {
   dom.viewport.classList.remove('panning');
 
   if (!gesture) return;
+  clearGestureHoldTimer(gesture);
 
   if (gesture.type === 'pinch') {
     if (pointers.size < 2) gesture = null;
+    return;
+  }
+
+  if (gesture.type === 'touch-item-pending') {
+    // Quick tap on unselected furniture selects it cleanly
+    selectItem(gesture.item.id);
+    gesture = null;
     return;
   }
 
@@ -1400,7 +1494,6 @@ function buildCatalogUI() {
   };
 
   renderGrid(dom.presetGridPrimary, PRIMARY_PRESETS);
-  renderGrid(dom.presetGridExtra, EXTRA_PRESETS);
 
   // Build swatches for custom form and inspector
   let customColor = COLOR_PALETTE[0].hex;
@@ -1595,6 +1688,7 @@ function bindEvents() {
   $('btn-mob-deselect').addEventListener('click', () => selectItem(null));
   $('btn-mob-rot-ccw').addEventListener('click', () => rotateSelected(-90));
   $('btn-mob-rot-cw').addEventListener('click', () => rotateSelected(90));
+  dom.btnMobFreeRot.addEventListener('click', toggleFreeRotate);
   $('btn-mob-flip').addEventListener('click', flipSelected);
   $('btn-mob-edit').addEventListener('click', openMobileInspector);
   $('btn-mob-dup').addEventListener('click', duplicateSelected);
@@ -1662,8 +1756,8 @@ function bindEvents() {
   });
 
   $('btn-insp-rot-ccw').addEventListener('click', () => rotateSelected(-90));
-  $('btn-insp-rot-15').addEventListener('click', () => rotateSelected(15));
   $('btn-insp-rot-cw').addEventListener('click', () => rotateSelected(90));
+  dom.btnInspFreeRot.addEventListener('click', toggleFreeRotate);
   $('btn-insp-flip').addEventListener('click', flipSelected);
   $('btn-insp-dup').addEventListener('click', duplicateSelected);
   $('btn-insp-del').addEventListener('click', () => {

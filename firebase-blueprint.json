@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "LayoutPlan": {
+      "title": "LayoutPlan",
+      "description": "A saved 43-pyeong apartment furniture arrangement plan synced via Firestore.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "User-facing plan title (e.g. 1안, 기본 배치 A안)",
+          "maxLength": 60
+        },
+        "itemsJson": {
+          "type": "string",
+          "description": "JSON-serialized array of placed furniture objects (strictly size-bounded to prevent DoS)",
+          "maxLength": 65536
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the plan owner (immutable)",
+          "maxLength": 128
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "When true, anyone with the app URL can view this shared floor plan layout"
+        },
+        "pxPerMeter": {
+          "type": "number",
+          "description": "Floor plan scale calibration in pixels per meter (20..100)"
+        },
+        "flipFloorplan": {
+          "type": "boolean",
+          "description": "Whether the floor plan image is horizontally mirrored"
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the plan was first created (immutable)"
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Server timestamp when the plan was last updated"
+        }
+      },
+      "required": [
+        "name",
+        "itemsJson",
+        "ownerId",
+        "isPublic",
+        "pxPerMeter",
+        "flipFloorplan",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/plans/{planId}": {
+      "schema": "LayoutPlan",
+      "description": "Top-level collection of floor plan layouts. Public plans (isPublic == true) are viewable by anyone visiting the app URL; only the authenticated owner (ownerId == request.auth.uid) can create, update, or delete their plans."
+    }
+  }
+}

@@ -1,0 +1,133 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /plans/{planId}
+// Document ID: auto-generated or client-assigned plan ID
+// PII: None (no email, phone, display name, or personal data stored)
+// Fields (all 8 fields required; no extraneous fields permitted):
+//   - name: string (required, 1..60 chars) - User-facing plan title
+//   - itemsJson: string (required, 2..65536 chars) - JSON-serialized furniture array
+//   - ownerId: string (required, immutable, 1..128 chars) - Firebase Auth UID of owner
+//   - isPublic: bool (required) - When true, readable by anyone with the shared app URL
+//   - pxPerMeter: number (required, int or float, 20..100) - Floor plan scale calibration
+//   - flipFloorplan: bool (required) - Whether floor plan image is horizontally mirrored
+//   - createdAt: timestamp (required, immutable) - Creation timestamp
+//   - updatedAt: timestamp (required) - Last modification timestamp
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//
+// /plans/{planId}:
+//   - read (get, list): resource.data.isPublic == true
+//                       OR (authenticated AND resource.data.ownerId == request.auth.uid)
+//     * Aligned client queries:
+//       - Public view: where('isPublic', '==', true)
+//       - Owner view:  where('ownerId', '==', request.auth.uid)
+//   - create: authenticated AND request.resource.data.ownerId == request.auth.uid
+//             AND isValidPlan(request.resource.data)
+//   - update: authenticated AND resource.data.ownerId == request.auth.uid
+//             AND ownerId & createdAt unchanged
+//             AND isValidPlan(request.resource.data)
+//   - delete: authenticated AND resource.data.ownerId == request.auth.uid
+//
+// All other paths: default deny (read: false, write: false).
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isPlanOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) &&
+             val >= minVal &&
+             val <= maxVal;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (enforced on BOTH create and update)
+    // ===============================================================
+
+    function isValidPlan(data) {
+      let requiredFields = [
+        'name',
+        'itemsJson',
+        'ownerId',
+        'isPublic',
+        'pxPerMeter',
+        'flipFloorplan',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(data, requiredFields) &&
+             hasOnlyAllowedFields(data, requiredFields) &&
+             isValidString(data.name, 1, 60) &&
+             isValidString(data.itemsJson, 2, 65536) &&
+             isValidString(data.ownerId, 1, 128) &&
+             data.isPublic is bool &&
+             isValidNumberRange(data.pxPerMeter, 20, 100) &&
+             data.flipFloorplan is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /plans/{planId} {
+      // Public plans are readable by anyone; private plans are readable only by their owner
+      allow read: if resource.data.isPublic == true || isPlanOwner();
+
+      // Authenticated users may create plans owned strictly by themselves with valid schema
+      allow create: if isAuthenticated() &&
+                       request.resource.data.ownerId == request.auth.uid &&
+                       isValidPlan(request.resource.data);
+
+      // Only the owner may update; immutable fields locked and full schema re-validated
+      allow update: if isPlanOwner() &&
+                       areImmutableFieldsUnchanged(['ownerId', 'createdAt']) &&
+                       isValidPlan(request.resource.data);
+
+      // Only the owner may delete their plan
+      allow delete: if isPlanOwner();
+    }
+
+    // Default deny all other collections and nested subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

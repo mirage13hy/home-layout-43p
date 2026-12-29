@@ -13,6 +13,14 @@ import {
   renderCompassLayer,
   buildPresetThumbnailSvg,
 } from './renderer.js';
+import {
+  initFirebaseSync,
+  signInWithGoogle,
+  signOutGoogle,
+  savePlanToCloud,
+  deletePlanFromCloud,
+  getCurrentUser,
+} from './firebase-sync.js';
 
 const STORAGE_KEY = 'home_layout_43p_v2';
 const MIN_SCALE = 0.32;
@@ -38,6 +46,12 @@ const state = {
   nudgeStepMm: 20,
   history: [],
   historyIdx: -1,
+  cloud: {
+    user: null,
+    status: 'idle', // 'idle' | 'synced' | 'saving' | 'unsynced' | 'error' | 'offline'
+    didInitialUpload: false,
+    hasLocalEdits: false,
+  },
 };
 
 // -------------------- DOM Refs --------------------
@@ -70,6 +84,8 @@ const dom = {
   btnLabelsToggle: $('btn-labels-toggle'),
   btnUndo: $('btn-undo'),
   btnRedo: $('btn-redo'),
+  btnCloudAuth: $('btn-cloud-auth'),
+  cloudAuthLabel: $('cloud-auth-label'),
   btnShare: $('btn-share'),
   btnExportPng: $('btn-export-png'),
   btnSettings: $('btn-settings'),
@@ -113,6 +129,16 @@ const dom = {
 
   modalPlan: $('modal-plan'),
   modalSettings: $('modal-settings'),
+
+  cloudUserName: $('cloud-user-name'),
+  cloudUserEmail: $('cloud-user-email'),
+  btnModalGoogleSignIn: $('btn-modal-google-signin'),
+  btnModalGoogleSignOut: $('btn-modal-google-signout'),
+  cloudSignedInActions: $('cloud-signed-in-actions'),
+  optPlanPublic: $('opt-plan-public'),
+  btnModalPushAll: $('btn-modal-push-all'),
+  authPopupFallback: $('auth-popup-fallback'),
+  authPopupFallbackLink: $('auth-popup-fallback-link'),
 
   optPlanOpacity: $('opt-plan-opacity'),
   optPlanOpacityVal: $('opt-plan-opacity-val'),
@@ -177,11 +203,18 @@ function snapCoord(pxVal) {
   return Math.round(pxVal / stepPx) * stepPx;
 }
 
-// -------------------- Persistence & History --------------------
+// -------------------- Persistence, Cloud Sync & History --------------------
 function saveToStorage() {
   try {
     const payload = {
-      plans: state.plans,
+      plans: state.plans.map((p) => ({
+        id: p.id,
+        name: p.name,
+        items: p.items,
+        ownerId: p.ownerId || null,
+        isPublic: p.isPublic !== false,
+        fromCloud: Boolean(p.fromCloud),
+      })),
       activePlanId: state.activePlanId,
       settings: state.settings,
     };
@@ -189,6 +222,201 @@ function saveToStorage() {
   } catch (err) {
     console.warn('localStorage save failed:', err);
   }
+}
+
+function updateCloudUI(statusOverride, labelOverride) {
+  if (statusOverride) state.cloud.status = statusOverride;
+  const u = state.cloud.user;
+  const pill = dom.btnCloudAuth;
+  pill.classList.remove('synced', 'saving', 'unsynced', 'error');
+
+  if (u) {
+    const st = state.cloud.status;
+    if (st === 'saving') {
+      pill.classList.add('saving');
+      dom.cloudAuthLabel.textContent = labelOverride || '저장 중';
+    } else if (st === 'error') {
+      pill.classList.add('error');
+      dom.cloudAuthLabel.textContent = labelOverride || '동기화 오류';
+    } else {
+      pill.classList.add('synced');
+      dom.cloudAuthLabel.textContent = labelOverride || '동기화됨';
+    }
+
+    dom.cloudUserName.textContent = u.displayName || 'Google 계정';
+    dom.cloudUserEmail.textContent = u.email || '로그인됨';
+    dom.btnModalGoogleSignIn.classList.add('hidden');
+    dom.btnModalGoogleSignOut.classList.remove('hidden');
+    dom.cloudSignedInActions.classList.remove('hidden');
+    dom.authPopupFallback.classList.add('hidden');
+
+    const cur = getActivePlan();
+    if (cur) dom.optPlanPublic.checked = cur.isPublic !== false;
+  } else {
+    if (state.cloud.hasLocalEdits) {
+      pill.classList.add('unsynced');
+      dom.cloudAuthLabel.textContent = '로그인·저장';
+    } else {
+      dom.cloudAuthLabel.textContent = '로그인';
+    }
+    dom.cloudUserName.textContent = '로그인되지 않음';
+    dom.cloudUserEmail.textContent = 'Google 로그인 시 폰·PC 실시간 동기화';
+    dom.btnModalGoogleSignIn.classList.remove('hidden');
+    dom.btnModalGoogleSignOut.classList.add('hidden');
+    dom.cloudSignedInActions.classList.add('hidden');
+  }
+}
+
+let cloudSaveTimer = null;
+function scheduleCloudSave(plan, immediate = false) {
+  if (!plan) return;
+  const user = getCurrentUser();
+  if (!user) {
+    state.cloud.hasLocalEdits = true;
+    updateCloudUI();
+    return;
+  }
+
+  // If editing another user's public plan, fork cleanly to own UID so writes never fail permissions
+  if (plan.ownerId && plan.ownerId !== user.uid) {
+    plan.id = nextId('plan');
+    plan.ownerId = user.uid;
+    plan.isPublic = true;
+    state.activePlanId = plan.id;
+    saveToStorage();
+    renderPlanSelect();
+  } else {
+    plan.ownerId = user.uid;
+  }
+
+  const doSave = async () => {
+    const ok = await savePlanToCloud(plan, state.settings);
+    if (ok) {
+      plan.fromCloud = true;
+      state.cloud.hasLocalEdits = false;
+      saveToStorage();
+    }
+  };
+
+  clearTimeout(cloudSaveTimer);
+  if (immediate) {
+    doSave();
+  } else {
+    updateCloudUI('saving', '저장 중');
+    cloudSaveTimer = setTimeout(doSave, 550);
+  }
+}
+
+async function pushAllLocalPlansToCloud(silent = false) {
+  const user = getCurrentUser();
+  if (!user) return;
+  let saved = 0;
+  for (const plan of state.plans) {
+    if (plan.ownerId && plan.ownerId !== user.uid) continue;
+    plan.ownerId = user.uid;
+    if (plan.isPublic === undefined) plan.isPublic = true;
+    const ok = await savePlanToCloud(plan, state.settings);
+    if (ok) {
+      plan.fromCloud = true;
+      saved += 1;
+    }
+  }
+  state.cloud.hasLocalEdits = false;
+  saveToStorage();
+  updateCloudUI('synced', '동기화됨');
+  if (!silent && saved > 0) {
+    showToast(`배치안 ${saved}개를 클라우드 DB에 저장했습니다`);
+  }
+}
+
+async function triggerGoogleSignIn() {
+  try {
+    const user = await signInWithGoogle();
+    if (user) {
+      showToast(`${user.displayName || 'Google'} 계정으로 연결되었습니다`);
+    }
+  } catch (err) {
+    if (err?.code !== 'auth/popup-closed-by-user') {
+      showToast('로그인 팝업을 확인해 주세요');
+    }
+  }
+}
+
+function handleCloudPlansChange({ plans: cloudPlans, ownedCount, publicReady, ownedReady, user }) {
+  // First-time sign-in with an empty cloud DB: upload local plans (including recovered 1안!) immediately
+  if (user && ownedReady && ownedCount === 0 && !state.cloud.didInitialUpload) {
+    state.cloud.didInitialUpload = true;
+    if (state.plans.length > 0) {
+      pushAllLocalPlansToCloud(false);
+    }
+    return;
+  }
+
+  // If user just signed in on a device that had recovered v1/local-only unsynced plans alongside existing cloud plans, push local-only plans too
+  if (user && ownedReady && ownedCount > 0 && !state.cloud.didInitialUpload) {
+    state.cloud.didInitialUpload = true;
+    const cloudIds = new Set(cloudPlans.map((p) => p.id));
+    const cloudNames = new Set(cloudPlans.map((p) => p.name));
+    const unsyncedLocals = state.plans.filter((p) => !p.fromCloud && !cloudIds.has(p.id) && p.name !== '기본 배치 A안' && !cloudNames.has(p.name));
+    for (const lp of unsyncedLocals) {
+      lp.ownerId = user.uid;
+      lp.isPublic = true;
+      savePlanToCloud(lp, state.settings);
+    }
+  }
+
+  // Don't disrupt an active pointer drag
+  if (typeof gesture !== 'undefined' && gesture !== null) return;
+  if (!publicReady && !ownedReady) return;
+  if (cloudPlans.length === 0) return;
+
+  const cloudById = new Map(cloudPlans.map((p) => [p.id, p]));
+  const hasOnlyFreshDefault = state.plans.length === 1
+    && !state.plans[0].fromCloud
+    && state.plans[0].name === '기본 배치 A안'
+    && !state.cloud.hasLocalEdits;
+
+  if (hasOnlyFreshDefault) {
+    // New visitor or second device: immediately show the shared cloud plans!
+    state.plans = cloudPlans.map((p) => ({ ...p, items: cloneItems(p.items) }));
+    state.activePlanId = state.plans[0].id;
+    const active = getActivePlan();
+    if (active) {
+      state.settings.pxPerMeter = active.pxPerMeter || state.settings.pxPerMeter;
+      state.settings.flipFloorplan = Boolean(active.flipFloorplan);
+    }
+    resetHistoryForActivePlan();
+    saveToStorage();
+    renderAll();
+    return;
+  }
+
+  // Merge cloud updates with any local-only unsynced plans
+  const nextPlans = [];
+  for (const cp of cloudPlans) {
+    nextPlans.push({ ...cp, items: cloneItems(cp.items) });
+  }
+  for (const lp of state.plans) {
+    if (!lp.fromCloud && !cloudById.has(lp.id)) {
+      nextPlans.push(lp);
+    }
+  }
+
+  state.plans = nextPlans;
+  if (!state.plans.some((p) => p.id === state.activePlanId)) {
+    state.activePlanId = state.plans[0].id;
+  }
+  const active = getActivePlan();
+  if (active && active.fromCloud) {
+    state.settings.pxPerMeter = active.pxPerMeter || state.settings.pxPerMeter;
+    state.settings.flipFloorplan = Boolean(active.flipFloorplan);
+  }
+  if (!active || !active.items.some((i) => i.id === state.selectedId)) {
+    state.selectedId = null;
+  }
+  resetHistoryForActivePlan();
+  saveToStorage();
+  renderAll();
 }
 
 function pushHistory() {
@@ -202,6 +430,7 @@ function pushHistory() {
   state.historyIdx = state.history.length - 1;
   updateHistoryButtons();
   saveToStorage();
+  scheduleCloudSave(plan);
 }
 
 function resetHistoryForActivePlan() {
@@ -224,6 +453,7 @@ function undo() {
   if (!plan.items.some((i) => i.id === state.selectedId)) state.selectedId = null;
   updateHistoryButtons();
   saveToStorage();
+  scheduleCloudSave(plan);
   renderAll();
 }
 
@@ -235,6 +465,7 @@ function redo() {
   if (!plan.items.some((i) => i.id === state.selectedId)) state.selectedId = null;
   updateHistoryButtons();
   saveToStorage();
+  scheduleCloudSave(plan);
   renderAll();
 }
 
@@ -1312,6 +1543,7 @@ function bindEvents() {
     resetHistoryForActivePlan();
     saveToStorage();
     renderAll();
+    updateCloudUI();
   });
 
   dom.btnPlanMenu.addEventListener('click', () => openModal(dom.modalPlan));
@@ -1321,12 +1553,14 @@ function bindEvents() {
       id: nextId('plan'),
       name: `배치안 ${String.fromCharCode(65 + state.plans.length)}`,
       items: createStarterItems(),
+      isPublic: true,
     };
     state.plans.push(p);
     state.activePlanId = p.id;
     state.selectedId = null;
     resetHistoryForActivePlan();
     saveToStorage();
+    scheduleCloudSave(p, true);
     closeAllSheets();
     renderAll();
     showToast(`'${p.name}'을 생성했습니다`);
@@ -1337,12 +1571,14 @@ function bindEvents() {
       id: nextId('plan'),
       name: `빈 배치안 ${state.plans.length + 1}`,
       items: [],
+      isPublic: true,
     };
     state.plans.push(p);
     state.activePlanId = p.id;
     state.selectedId = null;
     resetHistoryForActivePlan();
     saveToStorage();
+    scheduleCloudSave(p, true);
     closeAllSheets();
     renderAll();
     showToast(`'${p.name}'을 생성했습니다`);
@@ -1355,12 +1591,14 @@ function bindEvents() {
       id: nextId('plan'),
       name: `${cur.name} 복사본`,
       items: cloneItems(cur.items).map((it) => ({ ...it, id: nextId() })),
+      isPublic: true,
     };
     state.plans.push(p);
     state.activePlanId = p.id;
     state.selectedId = null;
     resetHistoryForActivePlan();
     saveToStorage();
+    scheduleCloudSave(p, true);
     closeAllSheets();
     renderAll();
     showToast(`'${p.name}'으로 복제했습니다`);
@@ -1371,8 +1609,9 @@ function bindEvents() {
     if (!cur) return;
     const next = window.prompt('새 배치안 이름을 입력하세요:', cur.name);
     if (next && next.trim()) {
-      cur.name = next.trim();
+      cur.name = next.trim().slice(0, 60);
       saveToStorage();
+      scheduleCloudSave(cur, true);
       renderPlanSelect();
       showToast('배치안 이름을 변경했습니다');
     }
@@ -1391,9 +1630,35 @@ function bindEvents() {
     state.selectedId = null;
     resetHistoryForActivePlan();
     saveToStorage();
+    deletePlanFromCloud(cur.id);
     closeAllSheets();
     renderAll();
     showToast('배치안을 삭제했습니다');
+  });
+
+  // Cloud Sync & Auth Controls
+  dom.btnCloudAuth.addEventListener('click', () => {
+    if (state.cloud.user) {
+      openModal(dom.modalSettings);
+    } else {
+      triggerGoogleSignIn();
+    }
+  });
+  dom.btnModalGoogleSignIn.addEventListener('click', triggerGoogleSignIn);
+  dom.btnModalGoogleSignOut.addEventListener('click', async () => {
+    await signOutGoogle();
+    showToast('로그아웃되었습니다');
+  });
+  dom.btnModalPushAll.addEventListener('click', () => {
+    pushAllLocalPlansToCloud(false);
+  });
+  dom.optPlanPublic.addEventListener('change', () => {
+    const cur = getActivePlan();
+    if (!cur) return;
+    cur.isPublic = dom.optPlanPublic.checked;
+    saveToStorage();
+    scheduleCloudSave(cur, true);
+    showToast(cur.isPublic ? '배치안을 공개 공유로 전환했습니다' : '배치안을 비공개로 전환했습니다');
   });
 
   // Settings Modal Controls
@@ -1611,6 +1876,7 @@ function loadInitialState() {
       }
       state.activePlanId = recovered.activePlanId;
     }
+    state.cloud.hasLocalEdits = true;
     const activeName = state.plans.find((p) => p.id === state.activePlanId)?.name || '이전 배치안';
     setTimeout(() => showToast(`이전 배치안 '${activeName}'을 자동 복구했습니다`), 400);
   }
@@ -1621,6 +1887,7 @@ function loadInitialState() {
       id: nextId('plan'),
       name: '기본 배치 A안',
       items: createStarterItems(),
+      isPublic: true,
     };
     state.plans = [starter];
     state.activePlanId = starter.id;
@@ -1635,11 +1902,13 @@ function loadInitialState() {
         id: nextId('plan'),
         name: `${shared.name} (공유)`,
         items: shared.items,
+        isPublic: true,
       };
       state.plans.push(sharedPlan);
       state.activePlanId = sharedPlan.id;
       state.settings.pxPerMeter = shared.pxPerMeter;
       state.settings.flipFloorplan = shared.flipFloorplan;
+      state.cloud.hasLocalEdits = true;
       history.replaceState(null, '', window.location.pathname + window.location.search);
       setTimeout(() => showToast(`공유된 배치안 '${shared.name}'을 불러왔습니다`), 350);
     } catch (err) {
@@ -1656,7 +1925,29 @@ function init() {
   loadInitialState();
   bindEvents();
   renderAll();
+  updateCloudUI();
   requestAnimationFrame(() => fitToViewport());
+
+  initFirebaseSync({
+    onAuthChange: (user) => {
+      state.cloud.user = user;
+      if (!user) {
+        state.cloud.didInitialUpload = false;
+      }
+      updateCloudUI(user ? 'synced' : 'idle');
+    },
+    onCloudPlansChange: handleCloudPlansChange,
+    onSyncStatus: (status, msg) => {
+      updateCloudUI(status, status === 'saving' ? '저장 중' : status === 'error' ? '오류' : undefined);
+      if (status === 'error' && msg) showToast(msg);
+    },
+    onAuthPopupFallback: (url) => {
+      dom.authPopupFallbackLink.href = url;
+      dom.authPopupFallback.classList.remove('hidden');
+      openModal(dom.modalSettings);
+    },
+  });
 }
 
 init();
+

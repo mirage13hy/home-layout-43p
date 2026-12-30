@@ -1,5 +1,5 @@
 export const FLOORPLAN = {
-  src: 'assets/floorplan.jpg',
+  src: 'assets/floorplan.jpg?v=2',
   width: 624,
   height: 652,
   // Calibrated from blueprint dimension bars: 11,700mm (3,000+4,500+4,200) = 491.4px => 42.0 px/m
